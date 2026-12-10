@@ -80,6 +80,7 @@ Caché en disco de todas las respuestas (`cache/`, por modelo y prompt), medici�
 - **Severidad con respaldo:** una deficiencia *major* exige citas que, por sí solas, **muestren** el problema (una comprobación independiente lo decide). Si no, pasa a *suspected* (“sospecha sin verificar”) y **no pesa** en la recomendación.
 - **Recomendación coherente:** Accept solo sin Contradicted ni deficiencias con peso; Major revision solo con una deficiencia con peso o una contradicción material; Reject solo con ambas. Si el modelo propone otra cosa, el código ajusta y lo deja en `metrics.json` (`notes.recommendation_adjustment`) y en el racional del dossier.
 - **Confianza de la recomendación:** máximo Medium salvo que al menos un resultado central se haya **recalculado de verdad** desde datos y no queden puntos sin resolver.
+- **Contradicción solo por inferencia:** un Contradicted sin una cita que diga lo contrario de forma directa y explícita baja a Cannot be assessed; la discrepancia queda como deficiencia y como pregunta a los autores.
 - **Redondeo y desviaciones:** si el redondeo del número de la afirmación explica la diferencia, no es Contradicted (va como imprecisión menor); las desviaciones menores se listan como deficiencia menor.
 - **Mención = cita:** toda Tabla/Figura/Suplemento N que el razonamiento nombre debe estar entre las citas listadas.
 
@@ -108,14 +109,14 @@ Corrida en frío (caché vacía) `_old/output_cold_final` (carpeta `output/`), m
 |---|---|---|---|---|---|---|---|
 | 01_Meigs_2008_Type_2_Diabetes | 171 | 0.556 | 7 | 105,589 | 47,742 | 6 / 0 / 0 | Minor revision (high) |
 | 02_Cohen_2018_CancerSEEK | 204 | 0.585 | 10 | 103,923 | 51,631 | 8 / 0 / 0 | Minor revision (medium) |
-| 03_Strittmatter_1993_APOE_Alzheimers | 175 | 0.525 | 8 | 64,769 | 51,855 | 6 / 1 / 0 | Minor revision (medium) |
+| 03_Strittmatter_1993_APOE_Alzheimers | 175 | 0.525 | 8 | 64,769 | 51,855 | 6 / 0 / 1 | Minor revision (medium) |
 | 04_Parsons_2008_Glioblastoma | 185 | 0.578 | 7 | 86,947 | 54,286 | 8 / 0 / 0 | Minor revision (medium) |
-| 05_Mathys_2019_Alzheimers_Single_Cell | 240 | 0.965 | 14 | 443,312 | 59,704 | 13 / 1 / 0 | Minor revision (medium) |
+| 05_Mathys_2019_Alzheimers_Single_Cell | 240 | 0.965 | 14 | 443,312 | 59,704 | 13 / 0 / 1 | Minor revision (medium) |
 | **Total** | **975** | **3.208** | | **804,540** | **265,218** | | |
 
 Esta es la corrida **en frío con el código congelado** (`CODE_SHA256.txt` guarda el hash de cada archivo del sistema, calculado antes de correr). Todas las llamadas fueron reales: ninguna salió de la caché. Por eso el tiempo y el costo son los de una ejecución desde cero.
 
-**Cambios posteriores a esa corrida** (el resto del sistema no cambió; `CODE_SHA256.txt` guarda el hash actual): solo cambiaron las etiquetas ("Cannot be assessed"), los títulos de la sección 5 ("Reporting gaps"), el ID del paper en cada cita, los apartados del resumen de la colección, la regla de severidad para erratas (una corrección publicada por los autores es evidencia suficiente) y el valor por defecto de `--output`. Los dossiers se rehicieron con `scripts/rerender.py` a partir de los `review.json` y `metrics.json` de la corrida en frío (tiempos y costos son los de esa corrida); en el paper 01 las deficiencias se regeneraron con la caché para aplicar la regla de erratas.
+**Cambios posteriores a esa corrida** (el resto del sistema no cambió; `CODE_SHA256.txt` guarda el hash actual): solo cambiaron las etiquetas ("Cannot be assessed"), los títulos de la sección 5 ("Reporting gaps"), el ID del paper en cada cita, los apartados del resumen de la colección, la regla de severidad para erratas (una corrección publicada por los autores es evidencia suficiente) y el valor por defecto de `--output`. Los dossiers se rehicieron con `scripts/rerender.py` a partir de los `review.json` y `metrics.json` de la corrida en frío (tiempos y costos son los de esa corrida); en el paper 01 las deficiencias se regeneraron con la caché para aplicar la regla de erratas. Después se añadió la regla de contradicción por inferencia: una afirmación del paper 03 y otra del paper 05 pasaron de Contradicted a Cannot be assessed (`scripts/rerender.py --no-llm`, sin llamadas nuevas al modelo; en el resumen de la colección solo se actualizaron esos conteos). La tabla de arriba muestra los veredictos actuales.
 
 ## Determinismo
 Todas las llamadas al modelo usan **temperatura 0 y una semilla fija** (`REVIEW_SEED`), y las ejecuciones del sandbox no usan aleatoriedad. La API no garantiza resultados idénticos bit a bit, así que se midió (con una versión anterior del código, que ya tenía temperatura 0 y semilla fija): el mismo paper corrido dos veces en frío, cada una con su propia caché vacía, en paralelo:
@@ -148,7 +149,7 @@ Las dos citas existen literalmente en el paper (el validador de citas las acept�
 | `_old/output_prefinal` | Minor revision | medium | 4 / 1 / 1 |
 | `_old/output_run7` | Minor revision | high | 6 / 0 / 1 |
 | `_old/output_warm` | Minor revision | medium | 7 / 0 / 1 |
-| `output (final)` | Minor revision | medium | 6 / 1 / 0 |
+| `output (final)` | Minor revision | medium | 6 / 0 / 1 |
 
 **Corrección.** La severidad *major* ahora exige que las citas muestren el problema (comprobación independiente) y, si no, pasa a *suspected*; la recomendación Accept/Major/Reject se valida por código contra deficiencias con peso y contradicciones (`reviewer/recommendation.py`, `tests/test_recommendation.py`). Un segundo fallo, también real: el extractor ensanchó “oligodendrocytes, astrocytes, and microglia” a “non-neuronal cells” y el verificador, correctamente, contradijo la versión ensanchada; ahora la extracción exige conservar el alcance.
 

@@ -72,7 +72,7 @@ def test_contradiction_confidence():
     mk = lambda conf, conflict: ClaimResult(number=1, text="x", kind="qualitative", verdict=Verdict.CONTRADICTED, confidence=conf,
                                             conflict=conflict, stated_at=CheckedCitation(source_id="p", unit_id="u", quote="q", role="context", status="exact"))
     r = e(mk(Level.HIGH, "inference"), "en")
-    assert r.confidence == Level.MEDIUM and "inference" in r.reasoning
+    assert r.verdict == Verdict.CANNOT_ASSESS and r.confidence == Level.LOW and "inference" in r.notes[-1]
     assert e(mk(Level.HIGH, "direct"), "en").confidence == Level.HIGH
     assert e(mk(Level.HIGH, "none"), "en").confidence == Level.HIGH      # p. ej. contradicción por reproducción
 

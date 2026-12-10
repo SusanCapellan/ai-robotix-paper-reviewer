@@ -27,7 +27,7 @@ def test_rounding():
                      numeric_gap=LlmNumericGap(claimed_text="4", observed_text="4.1", relation="at_most"))
     out = apply_evidence_rules(base, raw, [c])
     assert out.verdict == Verdict.VERIFIED and out.imprecision and out.confidence != Level.HIGH
-    raw2 = raw.model_copy(update={"numeric_gap": LlmNumericGap(claimed_text="4", observed_text="7.5", relation="at_most")})
+    raw2 = raw.model_copy(update={"numeric_gap": LlmNumericGap(claimed_text="4", observed_text="7.5", relation="at_most"), "conflict": "direct"})
     assert apply_evidence_rules(base, raw2, [c]).verdict == Verdict.CONTRADICTED
 
 

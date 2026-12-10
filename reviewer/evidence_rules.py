@@ -15,7 +15,7 @@ _N = {
         "cap": "Confidence capped at Medium: the support for this claim consists only of author statements (no table, data file or genuine re-computation)",
         "transcription": "the supporting data file only transcribes numbers printed in the paper, so it is not independent of the paper's own tables",
         "degraded_cap": "Degraded result (produced by a fallback model, not the preferred one): confidence capped at Medium; re-run with --rerun-degraded when the preferred model is available",
-        "inference": "Confidence capped at Medium: the contradiction is an inference or an internal tension of the paper, not an explicit opposite number or statement",
+        "inference": "Downgraded from Contradicted: the discrepancy rests only on inference (an internal tension of the paper), with no quote that directly and explicitly states the opposite; it is raised as a reporting problem and a question for the authors",
         "extraction": "Downgraded from Contradicted: the claim's own wording could not be located in the paper (possible extraction error), so a contradiction cannot be asserted",
         "degraded_down": "Downgraded from Verified: this verdict comes from a fallback model and has no primary evidence (table, data file or reproduced result); re-run with --rerun-degraded when the preferred model is available",
     },
@@ -23,14 +23,28 @@ _N = {
         "cap": "Confianza limitada a Medium: el apoyo a esta afirmación son solo declaraciones de los autores (sin tabla, archivo de datos ni resultado reproducido)",
         "transcription": "el archivo de datos de apoyo solo transcribe números impresos en el paper, por lo que no es independiente de las tablas del propio paper",
         "degraded_cap": "Resultado degradado (lo produjo un modelo de reserva, no el preferido): confianza limitada a Medium; repetir con --rerun-degraded cuando el modelo preferido esté disponible",
-        "inference": "Confianza limitada a Medium: la contradicción es una inferencia o una tensión interna del paper, no un número o enunciado opuesto explícito",
+        "inference": "Degradado desde Contradicted: la discrepancia se basa solo en inferencia (una tensión interna del paper), sin una cita que diga lo contrario de forma directa y explícita; queda como deficiencia y como pregunta a los autores",
         "extraction": "Degradado desde Contradicted: la redacción de la afirmación no se pudo ubicar en el paper (posible error de extracción), así que no se puede afirmar una contradicción",
         "degraded_down": "Degradado desde Verified: este veredicto viene de un modelo de reserva y no tiene evidencia primaria (tabla, archivo de datos o resultado reproducido); repetir con --rerun-degraded cuando el modelo preferido esté disponible",
     },
 }
 
 
+def downgrade_inference(claim: ClaimResult, lang: str) -> ClaimResult:
+    """Contradicted que depende solo de inferencia (sin cita opuesta directa y explícita) -> Cannot be assessed."""
+    if claim.verdict != Verdict.CONTRADICTED or claim.conflict != "inference":
+        return claim
+    T = _N.get(lang, _N["en"])
+    evidence = [e.model_copy(update={"role": "qualifies"}) if e.role == "contradicts" else e for e in claim.evidence]
+    # quita la nota anterior (tope de confianza a Medium), que ya no describe el veredicto
+    reasoning = claim.reasoning.split(" [Note: this contradiction")[0].split(" [Nota: esta contradicción")[0]
+    notes = [n for n in claim.notes if not n.startswith(("Confidence capped at Medium: the contradiction", "Confianza limitada a Medium: la contradicción"))]
+    return claim.model_copy(update={"verdict": Verdict.CANNOT_ASSESS, "confidence": Level.LOW, "evidence": evidence,
+                                    "reasoning": reasoning, "notes": notes + [T["inference"]]})
+
+
 def enforce_primary_rule(claim: ClaimResult, lang: str) -> ClaimResult:
+    claim = downgrade_inference(claim, lang)
     T = _N.get(lang, _N["en"])
     notes = list(claim.notes)
     conf, verdict = claim.confidence, claim.verdict
@@ -47,13 +61,6 @@ def enforce_primary_rule(claim: ClaimResult, lang: str) -> ClaimResult:
     if verdict == Verdict.CONTRADICTED and claim.stated_at is None:   # el texto de la afirmación no está respaldado por el paper
         verdict, conf = Verdict.CANNOT_ASSESS, Level.LOW
         note(T["extraction"])
-
-    reasoning = claim.reasoning
-    if verdict == Verdict.CONTRADICTED and claim.conflict == "inference" and conf == Level.HIGH:
-        conf = Level.MEDIUM
-        note(T["inference"])
-        reasoning = (reasoning + " " if reasoning else "") + ("[Note: this contradiction is an inference / internal tension, not an explicit opposite statement, so confidence is Medium.]"
-                                                              if lang == "en" else "[Nota: esta contradicción es una inferencia o tensión interna, no un enunciado opuesto explícito, por eso la confianza es Medium.]")
 
     if claim.degraded:
         if verdict == Verdict.VERIFIED and not has_primary:
@@ -75,4 +82,4 @@ def enforce_primary_rule(claim: ClaimResult, lang: str) -> ClaimResult:
                 notes = [n for n in notes if n != T["cap"]]
         if has_primary and prim and all(e.transcription for e in prim) and not claim.recomputed:
             note(T["transcription"])
-    return claim.model_copy(update={"confidence": conf, "verdict": verdict, "notes": notes, "capped_from": capped, "reasoning": reasoning})
+    return claim.model_copy(update={"confidence": conf, "verdict": verdict, "notes": notes, "capped_from": capped})
