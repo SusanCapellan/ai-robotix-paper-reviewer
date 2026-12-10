@@ -1,0 +1,24 @@
+# claves y entorno
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+.claude/
+# cachés, corridas y registros
+cache*/
+_old/
+output*/
+*.log
+_run_*.log
+CLAUDE.md
+# papers y datos de entrada (no se redistribuyen)
+papers/
+ai-robotix-hackathon/
+*.zip
+*.pdf
+*.xlsx
+*.xls
+*.rda
+*.rds
+*.csv
+*.tsv

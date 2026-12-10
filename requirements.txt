@@ -1,0 +1,12 @@
+et_xmlfile==2.0.0
+google-genai==3.8.0
+numpy==2.5.5
+openpyxl==3.1.5
+pandas==3.1.2
+psutil==7.2.2
+pydantic==2.14.4
+pymupdf==2.2
+pyreadr==0.5.9
+python-dotenv==1.2.4
+scipy==1.18.1
+xlrd==2.0.2
